@@ -6,27 +6,27 @@ import { DRUG_LABEL } from "@/lib/sim/als";
 import { formatClock, type SimState } from "@/lib/sim/state";
 
 const AIRWAY_LABEL: Record<AlsState["airway"], string> = {
-  none: "No airway adjunct",
-  bag_mask: "Bag-mask ventilation",
-  supraglottic_airway: "Supraglottic airway",
-  intubation: "Tracheal tube",
+  none: "ohne Hilfsmittel",
+  bag_mask: "Beutel-Maske",
+  supraglottic_airway: "supraglottisch",
+  intubation: "Endotrachealtubus",
 };
 
 /** Quick actions only pre-fill the input – the learner still decides and can edit the wording. */
 export const ALS_QUICK_ACTIONS: { label: string; text: string; icon: typeof Zap }[] = [
-  { label: "Rhythm check", text: "Stop compressions – everybody look at the monitor, rhythm check.", icon: Activity },
-  { label: "Charge & shock", text: "Continue compressions while charging. Oxygen away, everybody stand clear – shock.", icon: Zap },
-  { label: "Resume CPR", text: "Resume chest compressions immediately, 2 minutes.", icon: Activity },
-  { label: "IV access", text: "Please place an IV cannula.", icon: Syringe },
-  { label: "Adrenaline", text: "Give 1 mg adrenaline IV.", icon: Syringe },
-  { label: "Amiodarone 300", text: "Give 300 mg amiodarone IV.", icon: Syringe },
-  { label: "Capnography", text: "Connect waveform capnography.", icon: Wind },
+  { label: "Rhythmuskontrolle", text: "Kompressionen stoppen, alle schauen auf den Monitor: Rhythmuskontrolle.", icon: Activity },
+  { label: "Laden und Schock", text: "Weiterdrücken, während der Defi lädt. Sauerstoff weg, alle zurücktreten, Schock.", icon: Zap },
+  { label: "Weiterdrücken", text: "Sofort weiterdrücken, 2 Minuten.", icon: Activity },
+  { label: "i.v.-Zugang", text: "Bitte leg einen i.v.-Zugang.", icon: Syringe },
+  { label: "Adrenalin", text: "Gib 1 mg Adrenalin i.v.", icon: Syringe },
+  { label: "Amiodaron 300", text: "Gib 300 mg Amiodaron i.v.", icon: Syringe },
+  { label: "Kapnografie", text: "Schließ die Kapnografie an.", icon: Wind },
 ];
 
 function Row({ label, value, tone = "text-slate-700 dark:text-slate-200" }: { label: string; value: string; tone?: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-2 text-[12px]">
-      <span className="text-slate-500 dark:text-slate-400">{label}</span>
+    <div className="flex items-baseline justify-between gap-2 text-xs">
+      <span className="text-slate-500 dark:text-slate-500 dark:text-slate-400">{label}</span>
       <span className={`text-right font-medium ${tone}`}>{value}</span>
     </div>
   );
@@ -42,25 +42,25 @@ export default function AlsPanel({ state }: { state: Pick<SimState, "als" | "ela
   const sinceCheck = s.lastCheckAt === null ? null : Math.max(0, state.elapsed - s.lastCheckAt);
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
-      <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400"><Zap className="h-3.5 w-3.5" /> Resuscitation log</h3>
+      <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400"><Zap className="h-3.5 w-3.5" /> Reanimationsprotokoll</h3>
       <div className="space-y-1">
-        <Row label="Pads" value={!s.padsOn ? "not attached" : s.vectorChange ? "antero-posterior" : "antero-lateral"} tone={s.padsOn ? undefined : "text-amber-600 dark:text-amber-400"} />
-        <Row label="Rhythm checks" value={String(s.checks)} />
-        <Row label="Shocks" value={String(s.shocks)} />
-        <Row label="Since last check" value={sinceCheck === null ? "–" : `≈ ${formatClock(sinceCheck)}`} />
-        <Row label="Access" value={s.access === "none" ? (s.ivAttempts ? `none (${s.ivAttempts} IV attempt${s.ivAttempts > 1 ? "s" : ""} failed)` : "none") : s.access.toUpperCase()} />
-        <Row label="Airway" value={AIRWAY_LABEL[s.airway] + (s.oxygen ? " · O₂" : "")} />
-        <Row label="Capnography" value={s.capnography ? "connected" : "not connected"} />
+        <Row label="Pads" value={!s.padsOn ? "nicht geklebt" : s.vectorChange ? "antero-posterior" : "antero-lateral"} tone={s.padsOn ? undefined : "text-amber-600 dark:text-amber-400"} />
+        <Row label="Rhythmuskontrollen" value={String(s.checks)} />
+        <Row label="Schocks" value={String(s.shocks)} />
+        <Row label="Seit letzter Kontrolle" value={sinceCheck === null ? "–" : `≈ ${formatClock(sinceCheck)}`} />
+        <Row label="Zugang" value={s.access === "none" ? (s.ivAttempts ? `keiner (${s.ivAttempts}× i.v. fehlgeschlagen)` : "keiner") : s.access === "iv" ? "i.v." : "i.o."} />
+        <Row label="Atemweg" value={AIRWAY_LABEL[s.airway] + (s.oxygen ? " · O₂" : "")} />
+        <Row label="Kapnografie" value={s.capnography ? "angeschlossen" : "nicht angeschlossen"} />
       </div>
-      <p className="mb-1 mt-3 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400"><Droplet className="h-3 w-3" /> Drugs</p>
+      <p className="mb-1 mt-3 flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400"><Droplet className="h-3 w-3" /> Medikamente</p>
       {s.drugs.length === 0 ? (
-        <p className="text-[11px] text-slate-400">None given.</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Noch keine.</p>
       ) : (
         <ul className="space-y-0.5">
           {s.drugs.map((d, i) => (
-            <li key={i} className="flex justify-between gap-2 text-[12px] text-slate-700 dark:text-slate-200">
+            <li key={i} className="flex justify-between gap-2 text-xs text-slate-700 dark:text-slate-200">
               <span>{DRUG_LABEL[d.drug]}</span>
-              <span className="font-mono text-slate-400">≈ {formatClock(d.t)}</span>
+              <span className="font-mono text-slate-500 dark:text-slate-400">≈ {formatClock(d.t)}</span>
             </li>
           ))}
         </ul>

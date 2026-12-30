@@ -10,13 +10,13 @@ import { checkEntailment } from "@/lib/sim/entailment";
 import { transcriptForModel, type ChatItem } from "@/lib/sim/chat";
 import { applyAedSteps, endOfTurnAed, postTurnAutoAnalysis, preTurnAedEvents, type AedStep, type SimState } from "@/lib/sim/state";
 import { checkAccess } from "@/lib/server/access";
+import { startBudget } from "@/lib/server/budget";
 import { timelineEvents, type TimelineEvent } from "@/lib/sim/monitor";
 
 export const maxDuration = 60;
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
 const THINKING: Record<string, ThinkingLevel> = {
-  minimal: ThinkingLevel.MINIMAL,
   low: ThinkingLevel.LOW,
   medium: ThinkingLevel.MEDIUM,
   high: ThinkingLevel.HIGH,
@@ -34,14 +34,15 @@ export async function POST(req: NextRequest) {
   const denied = checkAccess(req);
   if (denied) return denied;
 
+  const budget = startBudget();
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "GEMINI_API_KEY is not configured on the server." }, { status: 500 });
+  if (!apiKey) return NextResponse.json({ error: "Auf dem Server ist kein KI-Schlüssel eingerichtet (GEMINI_API_KEY)." }, { status: 500 });
 
   let body: TurnRequest;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    return NextResponse.json({ error: "Ungültige Anfrage." }, { status: 400 });
   }
   const c = getCase(body.caseId);
   if (!c) return NextResponse.json({ error: "Unknown case." }, { status: 404 });
@@ -75,7 +76,7 @@ export async function POST(req: NextRequest) {
       contents,
       config: {
         systemInstruction,
-        temperature: 0.2,
+        abortSignal: budget.signal(),
         responseMimeType: "application/json",
         responseSchema: isAls ? alsResponseSchema(c) : responseSchema(c),
         thinkingConfig: { thinkingLevel: THINKING[process.env.GEMINI_THINKING_LEVEL ?? "low"] ?? ThinkingLevel.LOW },
@@ -91,7 +92,7 @@ export async function POST(req: NextRequest) {
     turn = await call();
   } catch (err) {
     console.error("case turn: model error", err);
-    return NextResponse.json({ error: "The simulation engine did not respond. Please try again." }, { status: 502 });
+    return NextResponse.json({ error: "Die KI hat nicht rechtzeitig geantwortet." }, { status: 502 });
   }
 
   // 2) coach note verification (+ one repair attempt)
@@ -101,12 +102,12 @@ export async function POST(req: NextRequest) {
   const verifyFull = async (cn: NonNullable<ModelTurn["coach"]>) => {
     const det = verifyCoach(cn.text, cn.citations ?? [], pool);
     if (!det.ok) return det;
-    const ent = await checkEntailment(ai, MODEL, cn.text, det.citations, hint ? "(The learner asked for a hint.)" : input);
+    const ent = await checkEntailment(ai, MODEL, cn.text, det.citations, hint ? "(The learner asked for a hint.)" : input, { abortSignal: budget.signal() });
     return ent.ok ? det : { ...det, ok: false, problems: ent.problems };
   };
   if (coach) {
     let check = await verifyFull(coach);
-    if (!check.ok) {
+    if (!check.ok && budget.rest() > 9_000) {
       try {
         const repaired = await call(
           `VERIFICATION FAILED for your coach note:\n- ${check.problems.join("\n- ")}\nReturn the complete JSON again (identical scenario decisions), but fix the coach note: copy quotes character-for-character from the passage text, only use numbers that appear in your quotes, and remove every statement (including reasons and consequences) that your quotes do not state. If you cannot support the note with verbatim quotes, set coach to null.`
@@ -136,7 +137,7 @@ export async function POST(req: NextRequest) {
 
   if (hint) {
     if (coach) newItems.push({ kind: "coach", text: coach.text, trigger: "hint", citations: coach.citations as never });
-    else newItems.push({ kind: "notice", tone: "info", text: "No verified hint could be generated for this moment – try describing your next action." });
+    else newItems.push({ kind: "notice", tone: "info", text: "Für diesen Moment gibt es keinen belegten Hinweis. Beschreibe einfach deinen nächsten Schritt." });
     return NextResponse.json({ state, items: newItems, guard });
   }
 
@@ -202,7 +203,7 @@ export async function POST(req: NextRequest) {
   newItems.push({
     kind: "scene",
     text: narr.text || "…",
-    prompt: ended ? undefined : turn.prompt || "What do you do next?",
+    prompt: ended ? undefined : turn.prompt || "Was tust du als Nächstes?",
     facts: newFacts.map((id) => {
       const f = c.facts.find((x) => x.id === id)!;
       return { id: f.id, label: f.label, text: f.text };
@@ -213,7 +214,7 @@ export async function POST(req: NextRequest) {
   for (const n of alsNotes) newItems.push({ kind: "notice", tone: "info", text: n });
   if (coach) newItems.push({ kind: "coach", text: coach.text, trigger: coach.trigger, citations: coach.citations as never });
   if (guard.coachWithheld)
-    newItems.push({ kind: "notice", tone: "warn", text: "A coach note was withheld because it could not be verified word-for-word against the guideline." });
+    newItems.push({ kind: "notice", tone: "warn", text: "Eine Rückmeldung wurde ausgeblendet, weil sie sich nicht wörtlich in der Leitlinie belegen ließ." });
 
   return NextResponse.json({ state: next, items: newItems, guard });
 }

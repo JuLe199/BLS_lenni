@@ -52,7 +52,7 @@ export function verifyCoach(text: string, citations: { passageId: string; quote:
 }
 
 const CLINICAL_NUMBER_RE =
-  /\b\d+(?:[.,]\d+)?\s*(?:–|-|to)?\s*\d*(?:[.,]\d+)?\s*(?:cm|mm|%|j|joules?|kg|mg|ml|bpm|\/\s?min|per minute|min⁻¹)(?![A-Za-z])|\b\d+\s?:\s?\d+\b/gi;
+  /\b\d+(?:[.,]\d+)?\s*(?:–|-|to|bis)?\s*\d*(?:[.,]\d+)?\s*(?:cm|mm|%|j|joules?|kg|mg|ml|bpm|\/\s?min|per minute|pro minute|min⁻¹)(?![A-Za-z])|\b\d+\s?:\s?\d+\b/gi;
 
 function sentenceSplit(s: string): string[] {
   return s.split(/(?<=[.!?…])\s+/).filter(Boolean);
@@ -66,7 +66,11 @@ export function sanitiseNarration(narration: string, allowedSources: string): { 
       removed.push(sentence);
       return false;
     }
-    if (/\b(guideline|ERC|ILCOR|evidence|recommend(?:s|ed|ation)?)\b/i.test(sentence)) {
+    if (/\bSchock\s+(?:(?:wird|ist)\s+)?(?:nicht\s+)?(?:empfohlen|indiziert|angezeigt|n(?:ö|oe)tig|notwendig)/i.test(sentence)) {
+      removed.push(sentence);
+      return false;
+    }
+    if (/\b(guideline|Leitlinien?|ERC|GRC|ILCOR|evidence|Evidenz|recommend(?:s|ed|ation)?|empfiehlt|Empfehlung(?:en)?)\b/i.test(sentence)) {
       removed.push(sentence);
       return false;
     }
@@ -84,7 +88,7 @@ export function sanitiseNarration(narration: string, allowedSources: string): { 
 
 /** ALS: the learner must interpret the monitor – sentences that name or describe a rhythm are removed. */
 const RHYTHM_TERMS =
-  /\b(VF|pVT|PEA|asystol\w*|fibrillat\w*|ventricular tachy\w*|tachycardi\w*|bradycardi\w*|sinus|flat ?line|flatline|shockable|non-shockable|pulseless electrical|electrical activity|organi[sz]ed (?:rhythm|complexes)|QRS|complexes)\b/i;
+  /\b(VF|pVT|PEA|asystol\w*|fibrillat\w*|ventricular tachy\w*|tachycardi\w*|bradycardi\w*|sinus|flat ?line|flatline|shockable|non-shockable|pulseless electrical|electrical activity|organi[sz]ed (?:rhythm|complexes)|QRS|complexes|\w*flimmern\w*|\w*tachykardie\w*|\w*bradykardie\w*|Nulllinie|(?:nicht[- ])?defibrillierbar\w*|pulslose elektrische|elektrische Aktivit|organisierte\w* (?:Rhythmus|Komplexe\w*)|\w*komplexe)(?![a-z])/i;
 
 export function stripRhythmTerms(narration: string, learnerInput: string): { text: string; removed: string[] } {
   const removed: string[] = [];

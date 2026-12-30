@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI, ThinkingLevel, Type, type Schema } from "@google/genai";
 import { checkAccess } from "@/lib/server/access";
+import { startBudget } from "@/lib/server/budget";
 import { retrievePassages } from "@/lib/ask";
 import { passagesForPrompt, type Passage } from "@/lib/guideline";
 import { verifyCoach } from "@/lib/sim/guards";
@@ -64,14 +65,14 @@ function schema(ids: string[] | null): Schema {
 }
 
 function systemInstruction(passages: Passage[]): string {
-  return `You are "the Team Leader" in a resuscitation training app for healthcare professionals: an experienced resuscitation team leader who answers learners' questions about adult Basic and Advanced Life Support.
+  return `You are "the Team Leader" in an in-hospital resuscitation training app for hospital staff in Germany: an experienced resuscitation team leader who answers learners' questions about adult Basic and Advanced Life Support.
 
 ABSOLUTE RULES
 1. Answer ONLY from the GUIDELINE PASSAGES below (ERC Guidelines 2025 Adult BLS and Adult ALS). Never use outside knowledge: no other guidelines, no textbook facts, no local protocols, no drug doses or numbers that are not in the passages.
 2. Split the answer into 1–5 short statements (1–2 sentences each). EVERY statement needs 1–2 citations whose "quote" is copied CHARACTER-FOR-CHARACTER from the passage with that passageId (one contiguous sentence or clause of at least 6 words). The system deletes statements whose quotes are not verbatim.
 3. Every number in a statement must appear in one of that statement's quotes. Do not add reasons, consequences or recommendations that the quotes do not state.
 4. If the passages do not answer the question (or it is not about resuscitation), set answerable=false and statements=[]. Do not guess. Questions about individual patients, diagnoses or treatment outside training: answerable=false.
-5. Write the statements in the language of the question (German question → German statements; the quotes always stay in the original English). Be concise, practical and neutral, like a calm team leader explaining at the bedside. No markdown.
+5. Write the statements in German and address the learner with "du" (only if the question is in English, answer in English). The quotes always stay in the original English. Be concise, practical and neutral, like a calm team leader explaining at the bedside. No markdown.
 6. Never claim more certainty than the passages: keep "consider", "may", "should" as in the source.
 
 GUIDELINE PASSAGES (the ONLY source; ids in [[ ]])
@@ -81,17 +82,18 @@ ${passagesForPrompt(passages)}`;
 export async function POST(req: NextRequest) {
   const denied = checkAccess(req);
   if (denied) return denied;
+  const budget = startBudget();
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "GEMINI_API_KEY is not configured on the server." }, { status: 500 });
+  if (!apiKey) return NextResponse.json({ error: "Auf dem Server ist kein KI-Schlüssel eingerichtet (GEMINI_API_KEY)." }, { status: 500 });
 
   let body: AskRequest;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    return NextResponse.json({ error: "Ungültige Anfrage." }, { status: 400 });
   }
   const question = (body.question ?? "").trim().slice(0, 600);
-  if (question.length < 3) return NextResponse.json({ error: "Please type a question." }, { status: 400 });
+  if (question.length < 3) return NextResponse.json({ error: "Bitte gib eine Frage ein." }, { status: 400 });
   const prev = body.previous && typeof body.previous.question === "string" ? body.previous : null;
 
   // Retrieval uses the follow-up context too ("and in asystole?").
@@ -107,7 +109,7 @@ export async function POST(req: NextRequest) {
     try {
       return await callOnce(extra);
     } catch (err) {
-      if (!useEnum) throw err;
+      if (!useEnum || budget.rest() < 6_000) throw err;
       console.warn("ask: model error with enum schema, retrying without enum", err);
       useEnum = false;
       return await callOnce(extra);
@@ -121,7 +123,7 @@ export async function POST(req: NextRequest) {
       contents,
       config: {
         systemInstruction: systemInstruction(passages),
-        temperature: 0.1,
+        abortSignal: budget.signal(),
         responseMimeType: "application/json",
         responseSchema: schema(useEnum ? ids : null),
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -147,7 +149,7 @@ export async function POST(req: NextRequest) {
       kept.map((k) => k.text).join("\n"),
       kept.flatMap((k) => k.citations),
       question,
-      { noteKind: "answer of the Team Leader to a learner's question", contextLabel: "LEARNER QUESTION" }
+      { noteKind: "answer of the Team Leader to a learner's question", contextLabel: "LEARNER QUESTION", abortSignal: budget.signal() }
     );
     if (ent.ok) return { kept, problems };
     // Drop the statements the checker flagged; if it could not name them, fail closed.
@@ -163,13 +165,13 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("ask: model error", err);
     const detail = (err instanceof Error ? err.message : String(err)).replace(/key=[^&\s"]+/gi, "key=***").slice(0, 300);
-    return NextResponse.json({ error: "The Team Leader is not reachable right now. Please try again.", detail }, { status: 502 });
+    return NextResponse.json({ error: "Der Teamleader ist gerade nicht erreichbar. Bitte versuche es noch einmal.", detail }, { status: 502 });
   }
   if (!ans.answerable || !ans.statements?.length) return NextResponse.json({ answerable: false, statements: [] });
 
   let result = await verify(ans);
   let repaired = false;
-  if (result.problems.length) {
+  if (result.problems.length && budget.rest() > 9_000) {
     try {
       const again = await call(
         `VERIFICATION FAILED:\n- ${result.problems.slice(0, 8).join("\n- ")}\nReturn the complete JSON again. Copy every quote character-for-character from its passage, only use numbers that appear in that statement's quotes, and remove every statement (including reasons and consequences) that your quotes do not state. If you cannot support the answer with verbatim quotes, set answerable=false.`

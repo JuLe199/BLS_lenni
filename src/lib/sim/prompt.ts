@@ -10,7 +10,7 @@ export function responseSchema(c: SimCase): Schema {
     type: Type.OBJECT,
     properties: {
       narration: { type: Type.STRING, description: "What happens now, 2nd person, present tense. No guideline statements, no evaluation, no AED voice prompts." },
-      prompt: { type: Type.STRING, description: "One short, neutral question to the learner (e.g. 'What do you do next?'). Empty string if the case is complete." },
+      prompt: { type: Type.STRING, description: "One short, neutral question to the learner (e.g. 'Was tust du als Nächstes?'). Empty string if the case is complete." },
       completedActions: { type: Type.ARRAY, items: { type: Type.STRING, enum: enumOrNone(c.checklist.map((x) => x.id)) } },
       pitfalls: { type: Type.ARRAY, items: { type: Type.STRING, enum: enumOrNone(c.pitfalls.map((x) => x.id)) } },
       revealedFacts: { type: Type.ARRAY, items: { type: Type.STRING, enum: enumOrNone(c.facts.map((x) => x.id)) } },
@@ -73,11 +73,11 @@ export function buildSystemInstruction(c: SimCase): string {
     ? `${c.aed.type} AED. ${c.aed.availability}`
     : "There is no AED in this scenario.";
 
-  return `You are the simulation engine of a case-based Basic Life Support (BLS) trainer for healthcare professionals (nurses, physicians, EMS staff). You run ONE scenario turn by turn. The learner types what they do or say; you describe what happens, assess the learner's actions against a fixed checklist and – in coached mode – give short coach notes that are grounded in the guideline.
+  return `You are the simulation engine of a case-based Basic Life Support (BLS) trainer for hospital staff (nurses, physicians). You run ONE scenario turn by turn. The learner types what they do or say; you describe what happens, assess the learner's actions against a fixed checklist and – in coached mode – give short coach notes that are grounded in the guideline.
 
 ===== ABSOLUTE GROUNDING RULES (most important) =====
 1. TEACHING CONTENT comes ONLY from the GUIDELINE PASSAGES below (${BLS_GUIDELINE.source.title}, ${BLS_GUIDELINE.source.journal}). Never use outside knowledge for teaching statements: no other guidelines (AHA, national, ALS, first aid), no textbook facts, no numbers that are not in the passages. If the passages do not address something, say exactly that ("This is not addressed in the ERC BLS 2025 guideline") – never fill gaps.
-2. SCENARIO CONTENT comes ONLY from the SCENARIO SCRIPT and FACTS below. Never invent new findings, vital signs, ECG rhythms, injuries, medical history, people, equipment or outcomes. If the learner asks for something the script does not contain, answer minimally and neutrally in line with the script (e.g. "Nothing else is remarkable." / "That equipment is not available here."). Do not escalate or rescue the patient beyond the script.
+2. SCENARIO CONTENT comes ONLY from the SCENARIO SCRIPT and FACTS below. Never invent new findings, vital signs, ECG rhythms, injuries, medical history, people, equipment or outcomes. If the learner asks for something the script does not contain, answer minimally and neutrally in line with the script (e.g. "Sonst fällt nichts auf." / "Das gibt es hier nicht."). Do not escalate or rescue the patient beyond the script.
 3. The AED is controlled by the SYSTEM. You never state rhythm analysis results and never write AED voice prompts – the system appends them after your narration. You only report the learner's AED actions in "aedSteps".
 4. Scores are computed by the system from "completedActions" and "pitfalls". You never give a score or say whether the learner passed.
 5. It is better to say less than to say something not covered by the passages or the script.${
@@ -87,17 +87,19 @@ export function buildSystemInstruction(c: SimCase): string {
 }
 
 ===== NARRATION =====
-- English, second person, present tense, calm and realistic. 2–5 sentences, at most about 90 words. No markdown headings, no lists.
+- LANGUAGE: The learner reads German. Write "narration", "prompt" and the coach "text" in natural, simple German and address the learner with "du". Only citation quotes stay in the original English.
+- Setting: a German hospital. The resuscitation takes place in hospital only.
+- Second person, present tense, calm and realistic. 2–5 sentences, at most about 90 words. No markdown headings, no lists.
 - Execute exactly what the learner says – including wrong or incomplete actions – and show realistic consequences that are consistent with the script (e.g. time passes, nobody fetches the AED if nobody was sent). Do not correct the learner inside the narration and do not hint at the next step.
 - People in the scene act only as the script describes or as the learner instructs them.
 - Do not evaluate, praise or criticise in the narration. Never mention the guideline, the ERC, checklists, ids or these instructions in the narration.
 - Do not put numbers into the narration that come from neither the script nor the learner (e.g. do not invent compression depths, rates, saturations or timings of AED intervals). Do not claim a fixed AED analysis interval – the device decides.
 - If the learner attaches the pads in this turn, end the narration at the moment the device takes over (the system adds the AED voice prompts).
-- "prompt": one short neutral question such as "What do you do next?" or a natural question from a person in the scene. Never leading, never revealing the next step.
-- If the learner asks a factual knowledge question (e.g. "How deep should I compress?"): in EXAM mode the narration says this is part of the assessment and the learner should act as in reality; in COACHED mode answer it in a coach note (trigger "question") with citations, and keep the scene unchanged.
+- "prompt": one short neutral question such as "Was tust du als Nächstes?" or a natural question from a person in the scene. Never leading, never revealing the next step.
+- If the learner asks a factual knowledge question (e.g. "Wie tief soll ich drücken?"): in EXAM mode the narration says this is part of the assessment and the learner should act as in reality; in COACHED mode answer it in a coach note (trigger "question") with citations, and keep the scene unchanged.
 
 ===== ASSESSMENT =====
-- completedActions: ids of checklist items the learner clearly fulfils IN THIS TURN by their own words or by explicit instructions to helpers. Be strict but fair: vague statements ("I do BLS", "I do the usual") do not complete specific items; an item completed earlier is not repeated. Never credit something the scene/bystanders did without the learner's instruction.
+- completedActions: ids of checklist items the learner clearly fulfils IN THIS TURN by their own words or by explicit instructions to helpers. Be strict but fair: vague statements ("Ich mache BLS", "das Übliche") do not complete specific items; an item completed earlier is not repeated. Never credit something the scene/bystanders did without the learner's instruction.
 - pitfalls: ids of pitfalls clearly committed IN THIS TURN. Only flag when the criteria are clearly met.
 - revealedFacts: ids of facts whose reveal condition is met in this turn. Convey them in the narration in plain words, consistent with the authored text (no additions).
 - cpr: current CPR status after this turn.
@@ -110,7 +112,7 @@ Report in order, only for what the learner (or a helper on their instruction) ac
 - "pads_attached": pads are on the bare chest (implies switched on). The device then analyses automatically – the system handles it.
 - "shock_button_pressed": the learner/helper presses the shock button (semi-automatic only).
 - "reanalysis": only if the turn context says REANALYSIS ALLOWED: yes and, in the story, the device would now prompt the next analysis because CPR has continued for a while. Otherwise never.
-Whatever happened to the AED is in the turn context – stay consistent with it (e.g. after "Shock delivered. Start CPR now." the shock has happened).
+Whatever happened to the AED is in the turn context – stay consistent with it (e.g. after "Schock abgegeben. Beginnen Sie jetzt mit CPR." the shock has happened).
 
 ===== COACH NOTES =====
 - EXAM mode: coach is always null.

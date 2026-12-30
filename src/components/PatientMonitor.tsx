@@ -110,20 +110,20 @@ function Sweep({ wave, color, dashed, label }: { wave: Wave; color: string; dash
 function Num({ label, value, unit, color, sub }: { label: string; value: string; unit?: string; color: string; sub?: string }) {
   return (
     <div className="min-w-0">
-      <p className="text-[9px] font-semibold uppercase tracking-widest text-slate-400">{label}</p>
+      <p className="text-xs font-semibold text-slate-400">{label}</p>
       <p className={`font-mono text-xl font-bold leading-tight ${color}`}>
         {value}
-        {unit && <span className="ml-0.5 text-[10px] font-medium text-slate-400">{unit}</span>}
+        {unit && <span className="ml-0.5 text-xs font-medium text-slate-400">{unit}</span>}
       </p>
-      {sub && <p className="truncate text-[9px] text-slate-500">{sub}</p>}
+      {sub && <p className="truncate text-xs text-slate-500">{sub}</p>}
     </div>
   );
 }
 
 const CIRC = {
-  none: { text: "No circulation", cls: "bg-rose-500/15 text-rose-300 ring-rose-500/30" },
-  cpr: { text: "Flow only by compressions", cls: "bg-amber-500/15 text-amber-200 ring-amber-500/30" },
-  spontaneous: { text: "Spontaneous circulation (ROSC)", cls: "bg-emerald-500/15 text-emerald-300 ring-emerald-500/30" },
+  none: { text: "Kein Kreislauf", cls: "bg-rose-500/15 text-rose-300 ring-rose-500/30" },
+  cpr: { text: "Kreislauf nur durch Drücken", cls: "bg-amber-500/15 text-amber-200 ring-amber-500/30" },
+  spontaneous: { text: "Spontankreislauf (ROSC)", cls: "bg-emerald-500/15 text-emerald-300 ring-emerald-500/30" },
 };
 
 /** Waveform capnography: plateau per breath (illustrative). */
@@ -140,7 +140,7 @@ function capnoWave(rate: number, level: number): Wave {
 export type MonitorDisplay = MonitorView & { etco2?: number | null; capnoConnected?: boolean };
 
 /**
- * Training monitor – a mirror of `monitorView()` / `alsMonitorView()`; it decides nothing itself.
+ * Übungsmonitor – a mirror of `monitorView()` / `alsMonitorView()`; it decides nothing itself.
  * In ALS mode the rhythm is never named: the learner has to interpret the ECG (revealRhythm after the case).
  */
 export default function PatientMonitor({
@@ -162,67 +162,69 @@ export default function PatientMonitor({
 
   const ecgCaption =
     v.trace === "none"
-      ? "No ECG – pads not attached"
+      ? "Kein EKG, Pads nicht geklebt"
       : v.trace === "cpr"
-        ? "CPR artefact – rhythm not assessable during compressions"
+        ? "CPR-Artefakt: Rhythmus beim Drücken nicht beurteilbar"
         : showName
           ? RHYTHM_LABEL[v.rhythm]
-          : "Compressions paused – interpret the rhythm yourself";
+          : "Kompressionen pausiert: Welcher Rhythmus ist das?";
 
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 text-slate-100 shadow-lg">
       <div className="flex flex-wrap items-center justify-between gap-1 border-b border-white/5 px-3 py-1.5">
-        <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-400">
-          <Activity className="h-3.5 w-3.5 text-emerald-400" /> {als ? "Defibrillator monitor" : "Training monitor"}
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-400">
+          <Activity className="h-3.5 w-3.5 text-emerald-400" /> {als ? "Defibrillator-Monitor" : "Übungsmonitor"}
         </span>
-        <span className={`rounded-full px-2 py-0.5 text-[9px] font-semibold ring-1 ${CIRC[v.circulation].cls}`}>{CIRC[v.circulation].text}</span>
+        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${CIRC[v.circulation].cls}`}>{CIRC[v.circulation].text}</span>
       </div>
 
       <div className="px-3 pt-2">
-        <div className="flex items-center justify-between text-[9px] uppercase tracking-widest">
-          <span className="text-emerald-400/80">ECG · pads</span>
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-emerald-400/80">EKG über Pads</span>
           {showName && v.rhythmVisible && v.trace !== "none" && (
             <span className={`font-semibold ${v.rosc ? "text-emerald-300" : isShockable(v.rhythm) ? "text-rose-300" : "text-sky-300"}`}>
-              {v.rosc ? "perfusing" : isShockable(v.rhythm) ? "shockable" : "non-shockable"}
+              {v.rosc ? "mit Puls" : isShockable(v.rhythm) ? "defibrillierbar" : "nicht defibrillierbar"}
             </span>
           )}
         </div>
         <Sweep wave={ecgWave} color={v.trace === "none" ? "#475569" : "#4ade80"} dashed={v.trace === "none"} label={ecgCaption} />
-        <p className="-mt-1 truncate text-[10px] text-emerald-300/80">{ecgCaption}</p>
+        <p className="-mt-1 truncate text-xs text-emerald-300/80">{ecgCaption}</p>
       </div>
 
       {!compact && (
         <div className="px-3 pt-1.5">
-          <p className="text-[9px] uppercase tracking-widest text-cyan-400/80">Pleth · SpO₂</p>
-          <Sweep wave={pleth ?? flat} color={pleth ? "#22d3ee" : "#475569"} dashed={!pleth} label={pleth ? "Pulse oximetry waveform" : "No pulse oximetry signal"} />
+          <p className="text-xs text-cyan-400/80">Pleth · SpO₂</p>
+          <Sweep wave={pleth ?? flat} color={pleth ? "#22d3ee" : "#475569"} dashed={!pleth} label={pleth ? "Pulsoxymetrie-Kurve" : "Kein Pulsoxymetrie-Signal"} />
         </div>
       )}
 
       {als && !compact && (
         <div className="px-3 pt-1.5">
-          <p className="text-[9px] uppercase tracking-widest text-yellow-400/80">CO₂ · capnography</p>
-          <Sweep wave={capno ?? flat} color={capno || v.capnoConnected ? "#facc15" : "#475569"} dashed={!capno && !v.capnoConnected} label={capno ? "Capnography waveform" : v.capnoConnected ? "Capnography connected – no exhaled CO₂ while compressions are paused" : "No capnography"} />
+          <p className="text-xs text-yellow-400/80">CO₂ · Kapnografie</p>
+          <Sweep wave={capno ?? flat} color={capno || v.capnoConnected ? "#facc15" : "#475569"} dashed={!capno && !v.capnoConnected} label={capno ? "Kapnografie-Kurve" : v.capnoConnected ? "Kapnografie angeschlossen, kein CO₂ in der Druckpause" : "Keine Kapnografie"} />
         </div>
       )}
 
       <div className={`grid gap-x-3 gap-y-2 border-t border-white/5 px-3 py-2 ${als ? "grid-cols-3" : "grid-cols-[1fr_1fr_1.35fr_1fr]"}`}>
-        <Num label="HR" value={v.hr === null ? "---" : String(v.hr)} unit="/min" color="text-emerald-400" sub={v.circulation === "spontaneous" ? "pulse present" : "no pulse"} />
-        <Num label="SpO₂" value={v.spo2 === null ? "---" : String(v.spo2)} unit="%" color="text-cyan-300" sub={v.spo2 === null ? "no signal" : undefined} />
-        <Num label="NIBP" value={v.sys === null ? "---" : `${v.sys}/${v.dia}`} color="text-rose-300" sub={v.sys === null ? "not measurable" : "mmHg"} />
-        <Num label="Cap. refill" value={v.crt === null ? "---" : String(v.crt)} unit={v.crt === null ? undefined : "s"} color="text-amber-300" sub={v.crt === null ? "no refill" : "recapillarisation"} />
+        <Num label="HF" value={v.hr === null ? "---" : String(v.hr)} unit="/min" color="text-emerald-400" sub={v.circulation === "spontaneous" ? "Puls tastbar" : "kein Puls"} />
+        <Num label="SpO₂" value={v.spo2 === null ? "---" : String(v.spo2)} unit="%" color="text-cyan-300" sub={v.spo2 === null ? "kein Signal" : undefined} />
+        <Num label="RR" value={v.sys === null ? "---" : `${v.sys}/${v.dia}`} color="text-rose-300" sub={v.sys === null ? "nicht messbar" : "mmHg"} />
+        <Num label="Rekap" value={v.crt === null ? "---" : String(v.crt)} unit={v.crt === null ? undefined : "s"} color="text-amber-300" sub={v.crt === null ? "keine" : "Füllungszeit"} />
         {als && (
-          <Num label="ETCO₂" value={v.etco2 == null ? "---" : String(v.etco2)} unit={v.etco2 == null ? undefined : "mmHg"} color="text-yellow-300" sub={v.etco2 == null ? (v.capnoConnected ? "no flow – CPR paused" : "no capnography") : v.rosc ? "after ROSC" : "during CPR"} />
+          <Num label="ETCO₂" value={v.etco2 == null ? "---" : String(v.etco2)} unit={v.etco2 == null ? undefined : "mmHg"} color="text-yellow-300" sub={v.etco2 == null ? (v.capnoConnected ? "Druckpause" : "nicht dran") : v.rosc ? "nach ROSC" : "unter CPR"} />
         )}
       </div>
 
-      <div className="flex gap-1.5 border-t border-white/5 bg-white/[0.03] px-3 py-1.5 text-[9.5px] leading-snug text-slate-400">
+      {!(als && showName) && (
+      <div className="flex gap-1.5 border-t border-white/5 bg-white/[0.03] px-3 py-1.5 text-xs leading-snug text-slate-400">
         <Info className="mt-px h-3 w-3 shrink-0" />
         <span>
           {als
-            ? "Training view, generated by the case engine – not by the AI. The rhythm is not named: decide yourself whether it is shockable."
-            : "Training view, generated by the case – not by the AI. In real BLS you decide by responsiveness and breathing, not by monitor values."}
+            ? "Übungsanzeige aus dem Falldrehbuch. Der Rhythmus wird nicht benannt: Entscheide selbst, ob er defibrillierbar ist."
+            : "Übungsanzeige aus dem Falldrehbuch. In echt entscheidest du nach Reaktion und Atmung, nicht nach dem Monitor."}
         </span>
       </div>
+      )}
     </div>
   );
 }

@@ -1,18 +1,6 @@
-export type Audience = "nurse" | "physician" | "ems";
-export type Setting = "out-of-hospital" | "in-hospital" | "dispatch";
+export type Audience = "nurse" | "physician";
+export type Setting = "in-hospital";
 export type Rhythm = "shockable" | "non-shockable";
-
-export const AUDIENCE_LABEL: Record<Audience, string> = {
-  nurse: "Nursing",
-  physician: "Physicians",
-  ems: "EMS / Paramedics",
-};
-
-export const SETTING_LABEL: Record<Setting, string> = {
-  "out-of-hospital": "Out-of-hospital",
-  "in-hospital": "In-hospital",
-  dispatch: "Dispatch centre",
-};
 
 /** A scene finding. Authored text is shown verbatim in the "Findings" panel once revealed. */
 export interface CaseFact {

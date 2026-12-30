@@ -1,73 +1,66 @@
-# eLS – Life Support Case Trainer (working title)
+# eLS – Reanimation im Krankenhaus
 
-Case-based resuscitation e-learning for **nurses, physicians and EMS staff**, built on the eKLINAM stack
-(Next.js 16, Tailwind 4, Gemini). Modules: **Adult Basic Life Support** and **Adult Advanced Life Support**,
-grounded exclusively in the *ERC Guidelines 2025 – Adult BLS* (Resuscitation 215 (2025) 110771) and
-*Adult ALS* (Resuscitation 215 (2025) 110769). Special Circumstances is prepared as a module (“soon”).
+Fallbasiertes E-Learning zur **innerklinischen Reanimation** Erwachsener. Am Anfang wählen Lernende ihre Rolle:
 
-What learners get:
-- **Cases** (7 BLS, 3 ALS) with a deterministic training monitor (ECG, SpO₂, NIBP, capillary refill; ETCO₂ in ALS).
-  In ALS the case engine (`src/lib/sim/als.ts`) decides rhythm per check, ROSC, IV/IO success and drug timing.
-- **Knowledge sections** `/learn/bls`, `/learn/als` in guideline order, each with a quiz (`src/data/knowledge.ts`),
-  plus the AED training module `/aed`.
-- **Ask the Team Leader**: a drawer on every page (`/api/ask`) that answers questions only from the guideline
-  passages, statement by statement with verified verbatim quotes.
-- **Learning progress** `/progress`: 60 % cases passed, 40 % knowledge (BLS, ALS, AED), competencies per module.
+| Rolle | Fall |
+|---|---|
+| Pflege Normalstation | Herr Albers, Kammerflimmern |
+| Assistenzarzt Normalstation (oder in Ausbildung) | Frau Keller, PEA bei Lungenembolie |
+| Assistenzarzt Intensivstation (oder PJler) | Herr Yilmaz, Kammerflimmern |
+| Oberarzt Intensivstation | Herr Novak, PEA bei Blutung |
+| Pflegekraft Intensivstation (oder in Weiterbildung) | Frau Lindner, refraktäres Kammerflimmern |
 
-## Start locally
+Alle Rollen üben Auffindesituation und Atmung, CPR, AED mit Klebepositionen und den allgemeinen Algorithmus. Dazu kommen eigene
+Lernziele je Rolle. Die Rollen des Reanimationsteams haben zusätzlich eine Materialsequenz, die man überspringen kann.
 
-Node.js ≥ 22.18.
+- **Geführte Fälle** `/fall/[rolle]`: fest geschrieben, ohne KI, ohne Zugangscode
+- **Nachschlagen**: `/algorithmus`, `/material`, `/wissen`, `/leitlinie`
+- **Freie Simulationen** `/simulation/[id]` und **Teamleader fragen**: mit KI (Gemini), Zugangscode nötig
+- **Lernstand** `/lernstand`: wird nur im Browser gespeichert (localStorage)
+
+Stack: Next.js 16, React 19, Tailwind 4. Node.js ≥ 22.18.
+
+## Starten
 
 ```bash
 npm install
 npm run dev
 ```
 
-`.env.local` (not committed):
+`.env.local` (nicht einchecken), nur für die KI-Funktionen:
 
 ```
 GEMINI_API_KEY=...
-GEMINI_MODEL=gemini-4-hydrogen      # default
-GEMINI_THINKING_LEVEL=low           # minimal | low | medium | high
-APP_ACCESS_CODE=...                 # required in production; unset = open in local dev only
+GEMINI_MODEL=gemini-4-hydrogen      # Standard
+GEMINI_THINKING_LEVEL=low           # low | medium | high
+APP_ACCESS_CODE=...                 # in Produktion Pflicht
+AI_BUDGET_MS=25000                  # muss unter dem Zeitlimit des Hosters liegen
 ```
 
-## How hallucinations are prevented
+## Inhalte ändern
 
-| Layer | What | Where |
-|---|---|---|
-| Closed knowledge base | 53 page-referenced passages generated from the PDF; the model may use nothing else for teaching | `scripts/build_guideline.py` → `src/data/guideline/bls-2025.json` |
-| Authored cases | Findings, people, equipment, AED rhythm sequence, ending – all written in advance | `src/data/cases/bls.ts` |
-| Deterministic AED | Model only reports learner actions; rhythm results + voice prompts come from a state machine | `src/lib/sim/state.ts` |
-| Structured output | Per-case enums for checklist/pitfall/fact ids – the model cannot invent ids | `src/lib/sim/prompt.ts` |
-| Quote verification | Every coach quote must be verbatim in the cited passage; numbers must appear in the quotes | `src/lib/sim/guards.ts` |
-| Entailment check | Independent second call: every knowledge statement must follow from the verified quotes | `src/lib/sim/entailment.ts` |
-| Repair → withhold | One repair attempt; otherwise the note is withheld and the learner is told | `src/app/api/case/turn/route.ts` |
-| Narration filter | Removes sentences announcing shock decisions, citing the guideline, or with unsupported clinical numbers | `src/lib/sim/guards.ts` |
-| Deterministic debrief | Score, pass/fail and debrief come from the authored checklist – no AI text | `src/lib/sim/scoring.ts`, `src/components/Debrief.tsx` |
-| Deterministic ALS engine | Rhythm checks, shocks, drug timing pitfalls, ROSC requirements – the model only reports action categories | `src/lib/sim/als.ts`, `npm run test:als` |
-| Team Leader answers | Retrieval over both guidelines; each statement needs verbatim quotes + entailment check; otherwise removed | `src/lib/ask.ts`, `src/app/api/ask/route.ts` |
-| Content CI | Fails on unknown passage ids or non-verbatim teaching quotes (cases, knowledge, quizzes, AED module) | `npm run verify:content` |
+| Was | Wo |
+|---|---|
+| Rollen und Lernziele | `src/data/klinik/rollen.ts` |
+| Geführte Fälle | `src/data/klinik/faelle.ts` |
+| Belege (deutsche Aussage + wörtliches Zitat) | `src/data/klinik/belege.ts` |
+| Material | `src/data/klinik/material.ts` |
+| Simulationen | `src/data/cases/bls.ts`, `src/data/cases/als.ts` |
+| Leitlinientext (ERC 2025, aus den PDFs erzeugt) | `src/data/guideline/*.json`, `npm run guideline:build`, `npm run guideline:build:als` |
 
-## Content workflow
+Nach jeder Änderung `npm run verify:content` ausführen. Das prüft unter anderem, dass jedes Zitat wörtlich in der Leitlinie steht,
+jede Frage lösbar ist und jedes Lernziel im Fall vorkommt. Aussagen, die nicht in der Leitlinie stehen, gehören in `praxis`
+und erscheinen als „Aus der Praxis“. `npm run test:als` prüft das Regelwerk der Simulationen.
 
-- **Guideline**: put the PDF at `source/ERC-2025-BLS.pdf` (gitignored) and run `npm run guideline:build`
-  (needs `pip3 install pypdfium2`). Figures 1/2/3/6/7 and Table 1 are transcribed by hand in the script.
-- **Cases**: edit `src/data/cases/bls.ts`. Each checklist item/pitfall cites passage ids; each teaching
-  point must be a verbatim quote. `BLOCKED_BY` defines which pitfalls cancel an item (e.g. a late call).
-  Run `npm run verify:content` after every change.
-- **ALS guideline**: `source/ERC-2025-ALS.pdf` → `npm run guideline:build:als` (needs `pdfplumber`, `pypdfium2`).
-- **New module**: add a guideline JSON, a case file, register it in `src/lib/guideline.ts`, `src/data/cases/index.ts`
-  and `src/lib/brand.ts`.
+## Schutz vor falschen KI-Aussagen
 
-## Deployment
+- Die KI bekommt nur Leitlinienpassagen als Quelle; jedes Zitat wird wörtlich geprüft (`src/lib/sim/guards.ts`).
+- Ein zweiter, unabhängiger Aufruf prüft, ob die Aussage aus dem Zitat folgt (`src/lib/sim/entailment.ts`). Sonst wird sie ausgeblendet.
+- Rhythmus, AED, Defibrillator, Medikamentenzeiten, ROSC und Punkte bestimmt festes Regelwerk (`src/lib/sim/{state,als,scoring}.ts`).
 
-Same as eKLINAM: Netlify **Git deploy** (not drag-and-drop – the API route needs a server). Set
-`GEMINI_API_KEY`, `APP_ACCESS_CODE` (and optionally `GEMINI_MODEL`, `GEMINI_THINKING_LEVEL`) in Netlify.
+## Veröffentlichen
 
-## Notes
+Netlify mit Git-Deploy; `GEMINI_API_KEY` und `APP_ACCESS_CODE` dort als Umgebungsvariablen setzen.
 
-- Progress is stored per browser (localStorage); no user accounts.
-- The guideline text is © European Resuscitation Council / Elsevier – clarify licensing/permission
-  before making the app publicly accessible.
-- Training tool; not a substitute for certified BLS courses or local protocols.
+Der Leitlinientext gehört dem European Resuscitation Council / Elsevier. Die Nutzung vor einer öffentlichen Bereitstellung klären.
+Die App ist ein Übungswerkzeug und ersetzt weder Reanimationskurs noch Hausstandards.

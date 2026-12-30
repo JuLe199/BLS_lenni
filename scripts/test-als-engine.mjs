@@ -85,7 +85,7 @@ test("Shock without rhythm check is refused", () => {
 test("Drug without access is refused", () => {
   const r = play("als-cardiology-vf", [[["pads_on", "adrenaline"]]]);
   assert.equal(r.s.drugs.length, 0);
-  assert.ok(r.notes.some((x) => x.includes("no IV or IO")));
+  assert.ok(r.notes.some((x) => x.includes("noch keinen i.v.")));
 });
 
 // Case 2 – PEA with hypovolaemia
@@ -134,7 +134,7 @@ test("Refractory VF: IV fails twice, IO, vector change, amio 300+150 → ROSC at
     turns.push([["shock", "resume_cpr", ...extra]]);
   }
   turns.push([["rhythm_check"], "paused"]);
-  const r = play("als-ems-refractory-vf", turns);
+  const r = play("als-refractory-vf", turns);
   assert.equal(r.s.ivAttempts, 2);
   assert.equal(r.s.access, "io");
   assert.equal(r.s.shocks, 5);
@@ -149,7 +149,7 @@ test("Refractory VF: without vector change no ROSC", () => {
     turns.push([["rhythm_check"], "paused"]);
     turns.push([["shock", "resume_cpr", ...(i === 3 ? ["adrenaline", "amiodarone_300"] : [])]]);
   }
-  const r = play("als-ems-refractory-vf", turns);
+  const r = play("als-refractory-vf", turns);
   assert.equal(r.s.rosc, false);
 });
 

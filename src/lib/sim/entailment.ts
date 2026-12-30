@@ -14,7 +14,7 @@ export async function checkEntailment(
   note: string,
   citations: VerifiedCitation[],
   learnerAction: string,
-  opts: { noteKind?: string; source?: string; contextLabel?: string } = {}
+  opts: { noteKind?: string; source?: string; contextLabel?: string; abortSignal?: AbortSignal } = {}
 ): Promise<{ ok: boolean; problems: string[] }> {
   const prompt = `You are a strict fact-checker for a medical training app.
 
@@ -35,7 +35,7 @@ Return supported=true only if all knowledge statements are supported. List each 
       model,
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       config: {
-        temperature: 0,
+        abortSignal: opts.abortSignal,
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.OBJECT,

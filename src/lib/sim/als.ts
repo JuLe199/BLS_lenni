@@ -123,11 +123,11 @@ export function nextCheckOutcome(s: AlsState, cfg: CaseAls): { rhythm: EcgRhythm
 }
 
 export const ALS_NOTES = {
-  noPads: "No ECG: the defibrillator pads are not attached yet – the rhythm cannot be assessed.",
-  noCheckForShock: "The defibrillator did not shock: a shock needs a rhythm check showing a shockable rhythm first.",
-  noAccess: (d: string) => `${d} could not be given – there is no IV or IO access yet.`,
-  ivFailed: (n: number) => `IV attempt ${n} failed.`,
-  shockNonShockable: "A shock was delivered for a non-shockable rhythm.",
+  noPads: "Kein EKG: Die Pads kleben noch nicht. Der Rhythmus lässt sich nicht beurteilen.",
+  noCheckForShock: "Kein Schock abgegeben: Zuerst muss eine Rhythmuskontrolle erfolgen.",
+  noAccess: (d: string) => `${d} nicht möglich: Es gibt noch keinen i.v.- oder i.o.-Zugang.`,
+  ivFailed: (n: number) => `i.v.-Versuch ${n} ist fehlgeschlagen.`,
+  shockNonShockable: "Der Schock wurde bei einem nicht defibrillierbaren Rhythmus abgegeben.",
 } as const;
 
 export interface AlsTurnResult {
@@ -141,15 +141,15 @@ export interface AlsTurnResult {
 }
 
 const DRUG_LABEL: Record<AlsDrug, string> = {
-  adrenaline: "Adrenaline 1 mg IV/IO",
-  amiodarone_300: "Amiodarone 300 mg IV/IO",
-  amiodarone_150: "Amiodarone 150 mg IV/IO",
-  lidocaine: "Lidocaine 100 mg IV/IO",
-  fluids: "Fluid bolus (crystalloid)",
+  adrenaline: "Adrenalin 1 mg i.v./i.o.",
+  amiodarone_300: "Amiodaron 300 mg i.v./i.o.",
+  amiodarone_150: "Amiodaron 150 mg i.v./i.o.",
+  lidocaine: "Lidocain 100 mg i.v./i.o.",
+  fluids: "Volumenbolus (Kristalloid)",
 };
 export { DRUG_LABEL };
 
-export const RHYTHM_SHORT: Record<EcgRhythm, string> = { vf: "VF", pvt: "pVT", asystole: "Asystole", pea: "PEA", sinus: "Organised rhythm with pulse (ROSC)" };
+export const RHYTHM_SHORT: Record<EcgRhythm, string> = { vf: "VF", pvt: "pVT", asystole: "Asystolie", pea: "PEA", sinus: "Organisierter Rhythmus mit Puls (ROSC)" };
 
 export function applyAlsActions(prev: AlsState, actions: AlsAction[], cfg: CaseAls, t: number, cpr: CprStatus): AlsTurnResult {
   const s: AlsState = { ...prev, drugs: [...prev.drugs], decisions: [...prev.decisions] };
@@ -172,7 +172,7 @@ export function applyAlsActions(prev: AlsState, actions: AlsAction[], cfg: CaseA
       case "pads_on":
         if (!s.padsOn) {
           s.padsOn = true;
-          events.push({ kind: "pads", label: "Defibrillator pads on – ECG visible" });
+          events.push({ kind: "pads", label: "Pads geklebt, EKG sichtbar" });
         }
         break;
       case "rhythm_check": {
@@ -188,12 +188,12 @@ export function applyAlsActions(prev: AlsState, actions: AlsAction[], cfg: CaseA
         s.lastCheckAt = t;
         s.decisionPending = true;
         s.shockedAfterLastCheck = false;
-        events.push({ kind: "analysis", label: `Rhythm check ${s.checks}: ${RHYTHM_SHORT[out.rhythm]}` });
+        events.push({ kind: "analysis", label: `Rhythmuskontrolle ${s.checks}: ${RHYTHM_SHORT[out.rhythm]}` });
         if (out.rosc) {
           s.rosc = true;
           s.decisionPending = false;
           s.decisions = [...s.decisions, true];
-          events.push({ kind: "rosc", label: "Return of spontaneous circulation (ROSC)" });
+          events.push({ kind: "rosc", label: "Spontankreislauf (ROSC)" });
         }
         break;
       }
@@ -204,10 +204,10 @@ export function applyAlsActions(prev: AlsState, actions: AlsAction[], cfg: CaseA
         }
         if (isShockableRhythm(s.lastRhythm)) {
           s.shocks += 1;
-          events.push({ kind: "shock", label: `Shock ${s.shocks} delivered` });
+          events.push({ kind: "shock", label: `Schock ${s.shocks} abgegeben` });
         } else {
           notes.push(ALS_NOTES.shockNonShockable);
-          events.push({ kind: "shock", label: "Shock delivered for a non-shockable rhythm" });
+          events.push({ kind: "shock", label: "Schock bei nicht defibrillierbarem Rhythmus" });
         }
         decide(true);
         break;
@@ -222,13 +222,13 @@ export function applyAlsActions(prev: AlsState, actions: AlsAction[], cfg: CaseA
         } else {
           s.ivAttempts += 1;
           s.access = "iv";
-          events.push({ kind: "access", label: "IV access established" });
+          events.push({ kind: "access", label: "i.v.-Zugang liegt" });
         }
         break;
       case "io_access":
         if (s.access === "none") {
           s.access = "io";
-          events.push({ kind: "access", label: "IO access established" });
+          events.push({ kind: "access", label: "i.o.-Zugang liegt" });
         }
         break;
       case "adrenaline":
@@ -268,7 +268,7 @@ export function applyAlsActions(prev: AlsState, actions: AlsAction[], cfg: CaseA
       case "intubation":
         if (s.airway !== a) {
           s.airway = a;
-          events.push({ kind: "airway", label: a === "intubation" ? "Tracheal tube placed" : "Supraglottic airway placed" });
+          events.push({ kind: "airway", label: a === "intubation" ? "Endotrachealtubus platziert" : "Supraglottischer Atemweg platziert" });
         }
         break;
       case "capnography":
@@ -277,7 +277,7 @@ export function applyAlsActions(prev: AlsState, actions: AlsAction[], cfg: CaseA
       case "vector_change":
         if (s.padsOn && !s.vectorChange) {
           s.vectorChange = true;
-          events.push({ kind: "pads", label: "Pads changed to antero-posterior (vector change)" });
+          events.push({ kind: "pads", label: "Pads auf antero-posterior umgeklebt (Vektorwechsel)" });
         }
         break;
       case "twelve_lead_ecg":

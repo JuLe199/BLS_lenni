@@ -32,11 +32,11 @@ export interface MonitorView {
 }
 
 export const RHYTHM_LABEL: Record<EcgRhythm, string> = {
-  vf: "Ventricular fibrillation (VF)",
-  pvt: "Pulseless ventricular tachycardia (pVT)",
-  asystole: "Asystole",
-  pea: "Organised rhythm without pulse (PEA)",
-  sinus: "Sinus rhythm",
+  vf: "Kammerflimmern (VF)",
+  pvt: "Pulslose Kammertachykardie (pVT)",
+  asystole: "Asystolie",
+  pea: "Organisierter Rhythmus ohne Puls (PEA)",
+  sinus: "Sinusrhythmus",
 };
 
 /** Electrical rate shown on the monitor for each rhythm in cardiac arrest (authoring constants). */
@@ -104,20 +104,20 @@ export function timelineEvents(prev: SimState, next: SimState, mon: CaseMonitor 
   const ev: TimelineEvent[] = [];
   const t = next.elapsed;
   if (prev.cpr !== "in_progress" && next.cpr === "in_progress")
-    ev.push({ t, kind: "cpr_start", label: prev.cpr === "not_started" ? "Chest compressions started" : "Chest compressions resumed" });
+    ev.push({ t, kind: "cpr_start", label: prev.cpr === "not_started" ? "Thoraxkompressionen begonnen" : "Thoraxkompressionen fortgesetzt" });
   if (prev.cpr === "in_progress" && (next.cpr === "paused" || next.cpr === "stopped"))
-    ev.push({ t, kind: "cpr_pause", label: next.cpr === "stopped" ? "CPR stopped" : "CPR paused" });
-  if (!prev.aed.padsAttached && next.aed.padsAttached) ev.push({ t, kind: "pads", label: "Pads attached – ECG visible" });
+    ev.push({ t, kind: "cpr_pause", label: next.cpr === "stopped" ? "CPR beendet" : "CPR unterbrochen" });
+  if (!prev.aed.padsAttached && next.aed.padsAttached) ev.push({ t, kind: "pads", label: "Pads geklebt, EKG sichtbar" });
   if (mon) {
     for (let i = prev.aed.analyses; i < next.aed.analyses; i++) {
       const r = mon.ecg[Math.min(i, mon.ecg.length - 1)];
-      ev.push({ t, kind: "analysis", label: `Analysis ${i + 1}: ${RHYTHM_LABEL[r]} – ${isShockable(r) ? "shock advised" : "no shock advised"}` });
+      ev.push({ t, kind: "analysis", label: `Analyse ${i + 1}: ${RHYTHM_LABEL[r]} – ${isShockable(r) ? "Schock empfohlen" : "kein Schock empfohlen"}` });
     }
   } else {
-    for (let i = prev.aed.analyses; i < next.aed.analyses; i++) ev.push({ t, kind: "analysis", label: `Analysis ${i + 1}` });
+    for (let i = prev.aed.analyses; i < next.aed.analyses; i++) ev.push({ t, kind: "analysis", label: `Analyse ${i + 1}` });
   }
-  for (let i = prev.aed.shocks; i < next.aed.shocks; i++) ev.push({ t, kind: "shock", label: `Shock ${i + 1} delivered` });
-  if (!isRosc(prev, mon) && isRosc(next, mon)) ev.push({ t, kind: "rosc", label: "Return of spontaneous circulation (ROSC)" });
+  for (let i = prev.aed.shocks; i < next.aed.shocks; i++) ev.push({ t, kind: "shock", label: `Schock ${i + 1} abgegeben` });
+  if (!isRosc(prev, mon) && isRosc(next, mon)) ev.push({ t, kind: "rosc", label: "Spontankreislauf (ROSC)" });
   return ev;
 }
 
