@@ -5,12 +5,12 @@ import type { CaseAed } from "@/lib/cases/types";
 import type { AedState } from "@/lib/sim/state";
 
 const STATUS_LABEL: Record<AedState["status"], string> = {
-  absent: "Not at the patient",
-  arrived: "At the patient – off",
-  on: "On – attach pads",
-  shock_advised: "Shock advised",
-  shock_pending_auto: "Shock advised (automatic)",
-  cpr: "CPR interval",
+  absent: "Nicht am Patienten",
+  arrived: "Am Patienten, aus",
+  on: "An, Pads kleben",
+  shock_advised: "Schock empfohlen",
+  shock_pending_auto: "Schock empfohlen (automatisch)",
+  cpr: "CPR-Phase",
 };
 
 /**
@@ -33,7 +33,7 @@ export default function AedDevice({
   const powered = present && aed.status !== "arrived";
   const shockReady = aed.status === "shock_advised";
   const autoPending = aed.status === "shock_pending_auto";
-  const screen = !present ? "—" : !powered ? "OFF" : aed.lastPrompt ?? "";
+  const screen = !present ? "—" : !powered ? "AUS" : aed.lastPrompt ?? "";
 
   return (
     <div className={`rounded-2xl border p-3 transition-opacity ${present ? "border-emerald-700/40 bg-gradient-to-b from-emerald-600 to-emerald-700" : "border-slate-200 bg-slate-100 opacity-70 dark:border-slate-700 dark:bg-slate-800"}`}>
@@ -47,23 +47,23 @@ export default function AedDevice({
           </span>
           <div>
             <p className={`text-xs font-bold tracking-wide ${present ? "text-white" : "text-slate-500"}`}>AED</p>
-            <p className={`text-[10px] ${present ? "text-emerald-100" : "text-slate-400"}`}>{config.type}</p>
+            <p className={`text-xs ${present ? "text-emerald-100" : "text-slate-400"}`}>{config.type === "semi-automatic" ? "halbautomatisch" : "vollautomatisch"}</p>
           </div>
         </div>
         <div className="flex items-center gap-1.5">
           <span className={`h-2 w-2 rounded-full ${powered ? "bg-lime-300 led-blink" : "bg-slate-400"}`} />
-          <span className={`text-[10px] font-medium ${present ? "text-emerald-50" : "text-slate-400"}`}>{STATUS_LABEL[aed.status]}</span>
+          <span className={`text-xs font-medium ${present ? "text-emerald-50" : "text-slate-400"}`}>{STATUS_LABEL[aed.status]}</span>
         </div>
       </div>
 
       <div className="rounded-lg border border-black/30 bg-slate-950 px-3 py-2.5 shadow-inner">
-        <div className="mb-1 flex items-center gap-1.5 text-[9px] uppercase tracking-widest text-emerald-400/70">
-          <Volume2 className="h-3 w-3" /> voice prompt
+        <div className="mb-1 flex items-center gap-1.5 text-xs text-emerald-400/70">
+          <Volume2 className="h-3 w-3" /> Ansage
         </div>
-        <p className="min-h-[2.5rem] font-mono text-[12px] leading-snug text-emerald-300">{screen}</p>
-        <div className="mt-2 flex justify-between font-mono text-[10px] text-slate-500">
-          <span>Analyses {aed.analyses}</span>
-          <span>Shocks {aed.shocks}</span>
+        <p className="min-h-[2.5rem] font-mono text-xs leading-snug text-emerald-300">{screen}</p>
+        <div className="mt-2 flex justify-between font-mono text-xs text-slate-500">
+          <span>Analysen {aed.analyses}</span>
+          <span>Schocks {aed.shocks}</span>
           <span>Pads {aed.padsAttached ? "✓" : "–"}</span>
         </div>
       </div>
@@ -77,14 +77,14 @@ export default function AedDevice({
             shockReady ? "shock-pulse bg-resus text-white hover:bg-resus-dark" : "cursor-not-allowed bg-black/20 text-white/50"
           } ${!present ? "bg-slate-300 text-slate-400 dark:bg-slate-700" : ""}`}
         >
-          <Zap className="h-4 w-4" /> SHOCK
+          <Zap className="h-4 w-4" /> SCHOCK
         </button>
       ) : (
-        <div className={`mt-3 rounded-xl py-2 text-center text-[11px] font-semibold ${autoPending ? "shock-pulse bg-resus text-white" : present ? "bg-black/15 text-emerald-50" : "bg-slate-200 text-slate-400 dark:bg-slate-700"}`}>
-          {autoPending ? "Shock will be delivered automatically – stand clear" : "Fully automatic – no shock button"}
+        <div className={`mt-3 rounded-xl py-2 text-center text-xs font-semibold ${autoPending ? "shock-pulse bg-resus text-white" : present ? "bg-black/15 text-emerald-50" : "bg-slate-200 text-slate-400 dark:bg-slate-700"}`}>
+          {autoPending ? "Schock wird automatisch abgegeben, zurücktreten" : "Vollautomatisch, keine Schocktaste"}
         </div>
       )}
-      {!present && <p className="mt-2 text-[10px] leading-snug text-slate-500">{config.availability}</p>}
+      {!present && <p className="mt-2 text-xs leading-snug text-slate-500">Der AED muss erst geholt werden.</p>}
     </div>
   );
 }

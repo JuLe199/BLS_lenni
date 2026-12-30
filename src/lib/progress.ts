@@ -1,12 +1,10 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { Audience } from "@/lib/cases/types";
 import type { ChatItem } from "@/lib/sim/chat";
 import type { Mode, SimState } from "@/lib/sim/state";
 
 const RESULTS_KEY = "els_results_v1";
-const AUDIENCE_KEY = "els_audience";
 const SESSION_PREFIX = "els_session_v1_";
 const EVENT = "els-progress";
 
@@ -16,6 +14,10 @@ export interface StoredResult {
   score: number;
   passed: boolean;
   mode: Mode;
+  /** Checklist item ids that counted (since v2 – older results lack them). */
+  done?: string[];
+  /** Checklist item ids missed or cancelled by a pitfall. */
+  missed?: string[];
 }
 
 function read<T>(key: string, fallback: T): T {
@@ -70,23 +72,6 @@ export function bestResult(results: StoredResult[], caseId: string): StoredResul
   return mine.reduce((a, b) => (b.score > a.score ? b : a));
 }
 
-export function getAudience(): Audience | "all" {
-  return read<Audience | "all">(AUDIENCE_KEY, "all");
-}
-export function setAudience(a: Audience | "all") {
-  localStorage.setItem(AUDIENCE_KEY, JSON.stringify(a));
-  emit();
-}
-export function useAudience(): Audience | "all" {
-  const raw = useSyncExternalStore(subscribe, () => localStorage.getItem(AUDIENCE_KEY), () => null);
-  if (!raw) return "all";
-  try {
-    return JSON.parse(raw) as Audience | "all";
-  } catch {
-    return "all";
-  }
-}
-
 export interface SavedSession {
   state: SimState;
   items: ChatItem[];
@@ -112,4 +97,9 @@ export function setAccessCode(code: string) {
 }
 export function clearAccessCode() {
   sessionStorage.removeItem(ACCESS_KEY);
+}
+
+export function resetProgress() {
+  localStorage.removeItem(RESULTS_KEY);
+  emit();
 }

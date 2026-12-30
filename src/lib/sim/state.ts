@@ -4,6 +4,8 @@
  * it only reports what the learner did (aedSteps); this module turns that into device behaviour.
  */
 import type { CaseAed, Rhythm, SimCase } from "@/lib/cases/types";
+import type { TimelineEvent } from "@/lib/sim/monitor";
+import { initialAls, type AlsState } from "@/lib/sim/als";
 
 export type Mode = "coached" | "exam";
 export type CprStatus = "not_started" | "in_progress" | "paused" | "stopped";
@@ -50,10 +52,15 @@ export interface SimState {
   ended: boolean;
   endReason: EndReason | null;
   log: TurnLog[];
+  /** Monitor timeline (CPR start, pads, analyses, shocks, ROSC) – derived deterministically by the server. */
+  timeline?: TimelineEvent[];
+  /** ALS cases: manual defibrillator, drugs, airway (deterministic engine in als.ts). */
+  als?: AlsState;
 }
 
-export function initialState(c: Pick<SimCase, "id">, mode: Mode): SimState {
+export function initialState(c: Pick<SimCase, "id"> & Partial<Pick<SimCase, "als">>, mode: Mode): SimState {
   return {
+    ...(c.als ? { als: initialAls() } : {}),
     caseId: c.id,
     mode,
     turn: 0,
@@ -66,18 +73,19 @@ export function initialState(c: Pick<SimCase, "id">, mode: Mode): SimState {
     ended: false,
     endReason: null,
     log: [],
+    timeline: [],
   };
 }
 
 /** Generic, manufacturer-neutral prompts (the guideline only says: follow the AED's prompts). */
 export const AED_PROMPTS = {
-  attachPads: "Attach pads to the patient’s bare chest.",
-  analysing: "Analysing heart rhythm. Do not touch the patient.",
-  stopCprAnalysing: "Stop CPR. Analysing heart rhythm. Do not touch the patient.",
-  shockAdvisedSemi: "Shock advised. Stand clear. Press the flashing shock button now.",
-  shockAdvisedAuto: "Shock advised. Stand clear. The shock will be delivered automatically.",
-  shockDelivered: "Shock delivered. Start CPR now.",
-  noShock: "No shock advised. Start CPR now.",
+  attachPads: "Kleben Sie die Pads auf den nackten Brustkorb.",
+  analysing: "Herzrhythmus wird analysiert. Patienten nicht berühren.",
+  stopCprAnalysing: "CPR unterbrechen. Herzrhythmus wird analysiert. Patienten nicht berühren.",
+  shockAdvisedSemi: "Schock empfohlen. Zurücktreten. Drücken Sie jetzt die blinkende Schocktaste.",
+  shockAdvisedAuto: "Schock empfohlen. Zurücktreten. Der Schock wird automatisch abgegeben.",
+  shockDelivered: "Schock abgegeben. Beginnen Sie jetzt mit CPR.",
+  noShock: "Kein Schock empfohlen. Beginnen Sie jetzt mit CPR.",
 } as const;
 
 function nextRhythm(aed: CaseAed, analyses: number): Rhythm {
@@ -106,7 +114,7 @@ export function preTurnAedEvents(state: AedState, aed: CaseAed | null): { aed: A
   const events: string[] = [];
   if (!aed || state.status !== "shock_pending_auto") return { aed: state, prompts, events };
   prompts.push(AED_PROMPTS.shockDelivered);
-  events.push("At the start of this turn the fully automatic AED delivers the shock and then prompts: “Shock delivered. Start CPR now.” (The system shows this prompt after your narration – describe the moment of the shock, not the prompt.)");
+  events.push("At the start of this turn the fully automatic AED delivers the shock and then prompts: “Schock abgegeben. Beginnen Sie jetzt mit CPR.” (The system shows this prompt after your narration – describe the moment of the shock, not the prompt.)");
   return {
     aed: { ...state, status: "cpr", shocks: state.shocks + 1, cprTurns: 0, lastPrompt: AED_PROMPTS.shockDelivered },
     prompts,
